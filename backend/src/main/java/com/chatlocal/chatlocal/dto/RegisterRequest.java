@@ -11,7 +11,6 @@ public record RegisterRequest(
         @NotBlank @Size(min = 8, max = 100) String motDePasse,
         @NotBlank String confirmationMotDePasse,
         @NotBlank @Size(max = 100) String nom,
-        @NotBlank @Size(max = 100) String prenom,
         @Size(max = 100) String filiere,
         @Size(max = 50) String niveau,
         @NotNull Role role
