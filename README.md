@@ -15,16 +15,16 @@ chatLocal/
 ## Technologies
 
 - Backend : Java, Spring Boot (Web, WebSocket, Security, Data JPA, Validation)
-- Base de données : PostgreSQL
+- Base de données : PostgreSQL, schéma géré par les migrations Flyway
 - Frontend : application web adaptée aux téléphones
 
 ## Lancer le backend
 
-Prérequis : Java 21, PostgreSQL.
+Prérequis : Java 21 et PostgreSQL. Maven est fourni par le projet (script `mvnw`) : aucune installation nécessaire.
 
 1. Créer une base PostgreSQL et un utilisateur pour le projet.
 2. Définir les variables d'environnement de connexion à la base (voir la liste ci-dessous).
-3. Depuis le dossier `backend/`, lancer l'application avec Maven.
+3. Depuis le dossier `backend/`, démarrer le serveur avec `./mvnw spring-boot:run`.
 
 Créer la base et l'utilisateur PostgreSQL (une fois par machine) :
 
@@ -42,9 +42,23 @@ Variables d'environnement à ajouter dans `~/.bashrc` :
 
 Générer un secret JWT : `openssl rand -base64 48`
 
+Après avoir modifié `~/.bashrc`, recharger le fichier avec `source ~/.bashrc` (ou ouvrir un nouveau terminal), sinon le serveur ne voit pas les variables.
+
+## Lancer les tests
+
+Les tests de persistance utilisent une base séparée, `chatlocal_test`, pour ne jamais toucher aux vraies données. La créer une seule fois par machine :
+
+    CREATE DATABASE chatlocal_test OWNER chatlocal;
+
+Puis, depuis le dossier `backend/`, avec `DB_PASSWORD` et `JWT_SECRET` définies :
+
+    ./mvnw test
+
+`PersistanceTest` active le profil `test` et travaille uniquement sur `chatlocal_test`. `ChatLocalApplicationTests` (démarrage de l'application) n'active pas ce profil : il se connecte à la base `chatlocal` et y applique les migrations Flyway. La base `chatlocal` doit donc exister avant de lancer les tests.
+
 ## Structure du backend
 
-Le code est organisé par couche, dans le package `cm.chatlocal` :
+Le code est organisé par couche, dans le package `com.chatlocal.chatlocal` :
 
 | Package | Rôle |
 |---|---|
@@ -60,7 +74,7 @@ Le code est organisé par couche, dans le package `cm.chatlocal` :
 
 ## Règles de code
 
-1. Tout le code reste dans le package `cm.chatlocal` ou ses sous-packages.
+1. Tout le code reste dans le package `com.chatlocal.chatlocal` ou ses sous-packages.
 2. Un `controller` appelle un `service`, qui appelle un `repository`. Un controller ne parle jamais directement à un repository.
 3. On ne renvoie jamais une entité au frontend : on utilise un DTO.
 4. Nommage : `UtilisateurService`, `UtilisateurRepository`, `AuthController`.
@@ -83,4 +97,4 @@ Le code est organisé par couche, dans le package `cm.chatlocal` :
 | Lélie | Backend : comptes et sécurité |
 | Loïc | Backend : documents |
 | Vidouelle | Backend : base de données |
-| Bill | Backend : fiabilité, déploiement et documentation |
+| Bill | Lancement, documentation et recette |
