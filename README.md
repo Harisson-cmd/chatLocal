@@ -22,6 +22,8 @@ chatLocal/
 
 Prérequis : Java 21 et PostgreSQL. Maven est fourni par le projet (script `mvnw`) : aucune installation nécessaire.
 
+Guide pas à pas, y compris la connexion depuis un second poste du réseau : voir `docs/GUIDE_INSTALLATION.md`. Comptes de démonstration : `./scripts/comptes-demo.sh` (serveur lancé).
+
 1. Créer une base PostgreSQL et un utilisateur pour le projet.
 2. Définir les variables d'environnement de connexion à la base (voir la liste ci-dessous).
 3. Depuis le dossier `backend/`, démarrer le serveur avec `./mvnw spring-boot:run`.
