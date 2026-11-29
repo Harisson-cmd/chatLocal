@@ -1,12 +1,11 @@
 package com.chatlocal.chatlocal.dto;
 
-import java.time.LocalDateTime;
-
 public record DocumentReponse(
         Long id,
-        String nom,
-        String type,
-        long taille,
-        LocalDateTime dateDepot,
+        String nomFichier,
+        String typeMime,
+        long tailleOctets,
+        String dateDepot,
+        Long auteurId,
         String auteurNom) {
 }

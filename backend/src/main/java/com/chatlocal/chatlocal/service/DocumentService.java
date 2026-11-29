@@ -2,40 +2,49 @@ package com.chatlocal.chatlocal.service;
 
 import com.chatlocal.chatlocal.dto.DocumentReponse;
 import com.chatlocal.chatlocal.dto.FichierTelechargement;
+import com.chatlocal.chatlocal.dto.PageDocuments;
 import com.chatlocal.chatlocal.entity.Document;
 import com.chatlocal.chatlocal.entity.Utilisateur;
+import com.chatlocal.chatlocal.exception.ApiException;
 import com.chatlocal.chatlocal.repository.DocumentRepository;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
-import java.util.Locale;
-import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class DocumentService {
 
-    // extension autorisée -> premiers octets attendus dans le fichier
-    private static final Map<String, byte[]> TYPES_AUTORISES = Map.of(
-            ".pdf", "%PDF".getBytes(StandardCharsets.US_ASCII),
-            ".docx", new byte[]{'P', 'K'},
-            ".pptx", new byte[]{'P', 'K'},
-            ".xlsx", new byte[]{'P', 'K'},
-            ".zip", new byte[]{'P', 'K'},
-            ".png", new byte[]{(byte) 0x89, 'P', 'N', 'G'},
-            ".jpg", new byte[]{(byte) 0xFF, (byte) 0xD8},
-            ".jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8},
-            ".txt", new byte[0]);
+    private static final byte[] ZIP = {'P', 'K'};
+    private static final byte[] OLE = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
+    private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8};
+
+    // extension autorisée -> premiers octets attendus dans le fichier (voir docs/API.md)
+    private static final Map<String, byte[]> TYPES_AUTORISES = Map.ofEntries(
+            Map.entry(".pdf", "%PDF".getBytes(StandardCharsets.US_ASCII)),
+            Map.entry(".doc", OLE),
+            Map.entry(".docx", ZIP),
+            Map.entry(".ppt", OLE),
+            Map.entry(".pptx", ZIP),
+            Map.entry(".xls", OLE),
+            Map.entry(".xlsx", ZIP),
+            Map.entry(".txt", new byte[0]),
+            Map.entry(".jpg", JPEG),
+            Map.entry(".jpeg", JPEG),
+            Map.entry(".png", new byte[]{(byte) 0x89, 'P', 'N', 'G'}));
 
     private final DocumentRepository documentRepository;
     private final StockageService stockageService;
@@ -52,10 +61,11 @@ public class DocumentService {
     @Transactional
     public DocumentReponse deposer(MultipartFile fichier, Utilisateur auteur) {
         if (fichier == null || fichier.isEmpty()) {
-            throw erreur(400, "Le fichier est vide.");
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Le fichier est vide.");
         }
         if (fichier.getSize() > tailleMax) {
-            throw erreur(413, "Fichier trop volumineux (maximum " + tailleMax / 1024 / 1024 + " Mo).");
+            throw new ApiException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Fichier trop volumineux (maximum " + tailleMax / 1024 / 1024 + " Mo).");
         }
 
         String nom = nettoyerNom(fichier.getOriginalFilename());
@@ -74,14 +84,18 @@ public class DocumentService {
     }
 
     @Transactional(readOnly = true)
-    public Page<DocumentReponse> lister(Pageable pageable) {
-        return documentRepository.findAll(pageable).map(this::versReponse);
+    public PageDocuments lister(int page, int size) {
+        int p = Math.max(0, page);
+        int s = Math.min(Math.max(1, size), 50);
+        Page<Document> resultat = documentRepository.findAllByOrderByDateDepotDesc(PageRequest.of(p, s));
+        return new PageDocuments(p, s, resultat.getTotalElements(),
+                resultat.getContent().stream().map(this::versReponse).toList());
     }
 
     @Transactional(readOnly = true)
     public FichierTelechargement preparerTelechargement(Long id) {
         Document document = documentRepository.findById(id)
-                .orElseThrow(() -> erreur(404, "Document introuvable : " + id));
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Document introuvable"));
         Resource ressource = stockageService.charger(document.getCheminStockage());
         return new FichierTelechargement(ressource, document.getNomFichier(),
                 document.getTypeMime(), document.getTailleOctets());
@@ -90,16 +104,17 @@ public class DocumentService {
     private void verifierType(MultipartFile fichier, String extension) {
         byte[] signature = TYPES_AUTORISES.get(extension);
         if (signature == null) {
-            throw erreur(415, "Type de fichier non autorisé. Types acceptés : "
-                    + String.join(", ", TYPES_AUTORISES.keySet()));
+            throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                    "Type de fichier refusé. Types acceptés : PDF, DOC, DOCX, PPT, PPTX, XLS, XLSX, TXT, JPG, PNG.");
         }
         try (InputStream in = fichier.getInputStream()) {
             byte[] debut = in.readNBytes(signature.length);
             if (!Arrays.equals(debut, signature)) {
-                throw erreur(415, "Le contenu du fichier ne correspond pas à son extension.");
+                throw new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,
+                        "Le contenu du fichier ne correspond pas à son extension.");
             }
         } catch (IOException e) {
-            throw erreur(500, "Erreur lors de la lecture du fichier.");
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Erreur lors de la lecture du fichier.");
         }
     }
 
@@ -133,10 +148,7 @@ public class DocumentService {
 
     private DocumentReponse versReponse(Document d) {
         return new DocumentReponse(d.getId(), d.getNomFichier(), d.getTypeMime(), d.getTailleOctets(),
-                d.getDateDepot(), d.getAuteur().getNom());
-    }
-
-    private ResponseStatusException erreur(int code, String message) {
-        return new ResponseStatusException(HttpStatusCode.valueOf(code), message);
+                DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(d.getDateDepot()),
+                d.getAuteur().getId(), d.getAuteur().getNom());
     }
 }

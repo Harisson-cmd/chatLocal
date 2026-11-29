@@ -9,10 +9,11 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
-import org.springframework.http.HttpStatusCode;
+import com.chatlocal.chatlocal.exception.ApiException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.server.ResponseStatusException;
+
 
 @Service
 public class StockageService {
@@ -68,7 +69,7 @@ public class StockageService {
         }
     }
 
-    private ResponseStatusException erreur(int code, String message) {
-        return new ResponseStatusException(HttpStatusCode.valueOf(code), message);
+    private ApiException erreur(int code, String message) {
+        return new ApiException(HttpStatus.valueOf(code), message);
     }
 }

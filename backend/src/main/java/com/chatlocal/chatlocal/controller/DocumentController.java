@@ -2,45 +2,48 @@ package com.chatlocal.chatlocal.controller;
 
 import com.chatlocal.chatlocal.dto.DocumentReponse;
 import com.chatlocal.chatlocal.dto.FichierTelechargement;
-import com.chatlocal.chatlocal.entity.Utilisateur;
+import com.chatlocal.chatlocal.dto.PageDocuments;
+import com.chatlocal.chatlocal.security.UtilisateurCourant;
 import com.chatlocal.chatlocal.service.DocumentService;
-import java.net.URI;
-import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.Resource;
-import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.web.PageableDefault;
-import org.springframework.data.web.PagedModel;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.InvalidMediaTypeException;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
 
 @RestController
 @RequestMapping("/api/documents")
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final UtilisateurCourant utilisateurCourant;
 
-    public DocumentController(DocumentService documentService) {
+    public DocumentController(DocumentService documentService, UtilisateurCourant utilisateurCourant) {
         this.documentService = documentService;
+        this.utilisateurCourant = utilisateurCourant;
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<DocumentReponse> deposer(@RequestParam("fichier") MultipartFile fichier) {
-        DocumentReponse reponse = documentService.deposer(fichier, courant());
-        URI emplacement = URI.create("/api/documents/" + reponse.id() + "/download");
-        return ResponseEntity.created(emplacement).body(reponse);
+        DocumentReponse reponse = documentService.deposer(fichier, utilisateurCourant.courant());
+        return ResponseEntity.created(URI.create("/api/documents/" + reponse.id() + "/download")).body(reponse);
     }
 
     @GetMapping
-    public PagedModel<DocumentReponse> lister(
-            @PageableDefault(size = 20, sort = "dateDepot", direction = Sort.Direction.DESC) Pageable pageable) {
-        return new PagedModel<>(documentService.lister(pageable));
+    public PageDocuments lister(@RequestParam(defaultValue = "0") int page,
+                                @RequestParam(defaultValue = "20") int size) {
+        return documentService.lister(page, size);
     }
 
     @GetMapping("/{id}/download")
@@ -64,10 +67,5 @@ public class DocumentController {
                 .contentType(type)
                 .contentLength(fichier.taille())
                 .body(fichier.ressource());
-    }
-
-    // à remplacer par l'appel de Lélie (Utilisateur courant()) dès qu'il est fusionné
-    private Utilisateur courant() {
-        return (Utilisateur) SecurityContextHolder.getContext().getAuthentication().getPrincipal();
     }
 }
