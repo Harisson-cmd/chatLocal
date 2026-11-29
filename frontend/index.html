@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>chatLocal</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="bandeau" hidden></div>
+
+<section id="vue-auth" class="auth">
+  <h1>chatLocal</h1>
+  <div class="onglets">
+    <button id="onglet-login" class="actif" type="button">Connexion</button>
+    <button id="onglet-register" type="button">Inscription</button>
+  </div>
+  <div id="form-auth">
+    <label>Identifiant <input id="f-identifiant" autocomplete="username"></label><small class="err" data-champ="identifiant"></small>
+    <label>Mot de passe <input id="f-motDePasse" type="password" autocomplete="current-password"></label><small class="err" data-champ="motDePasse"></small>
+    <div id="champs-inscription" hidden>
+      <label>Nom complet <input id="f-nom"></label><small class="err" data-champ="nom"></small>
+      <label>Filière <input id="f-filiere" placeholder="GSI"></label><small class="err" data-champ="filiere"></small>
+      <label>Niveau <input id="f-niveau" placeholder="L3"></label><small class="err" data-champ="niveau"></small>
+    </div>
+    <p id="erreur-auth" class="err"></p>
+    <button id="btn-auth" class="principal" type="button">Se connecter</button>
+  </div>
+</section>
+
+<main id="vue-chat" hidden>
+  <aside id="panneau-gauche">
+    <header><strong id="moi"></strong><button id="btn-deco" type="button">Quitter</button></header>
+    <div class="onglets">
+      <button id="onglet-conv" class="actif" type="button">Discussions</button>
+      <button id="onglet-doc" type="button">Documents</button>
+    </div>
+    <input id="recherche" placeholder="Chercher une personne…">
+    <ul id="liste"></ul>
+  </aside>
+  <section id="panneau-droit">
+    <header><button id="btn-retour" type="button">←</button><strong id="titre-conv">Choisis une discussion</strong></header>
+    <div id="messages"></div>
+    <div id="saisie" hidden>
+      <label class="piece" title="Joindre un document">+<input id="fichier" type="file" hidden></label>
+      <input id="texte" placeholder="Écris un message…">
+      <button id="btn-envoyer" class="principal" type="button">Envoyer</button>
+    </div>
+    <div id="zone-docs" hidden>
+      <label class="principal depot">Déposer un document<input id="fichier-biblio" type="file" hidden></label>
+      <ul id="liste-docs"></ul>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
